@@ -1254,21 +1254,25 @@ class BiostatHandler(SimpleHTTPRequestHandler):
 
 def main():
     port = int(os.environ.get("PORT", 8765))
+    host = os.environ.get("HOST", "127.0.0.1")
     server = None
-    for p in range(port, port + 10):
-        try:
-            server = ThreadingHTTPServer(("127.0.0.1", p), BiostatHandler)
-            port = p
-            break
-        except OSError:
-            continue
+    if "PORT" in os.environ:
+        server = ThreadingHTTPServer((host, port), BiostatHandler)
+    else:
+        for p in range(port, port + 10):
+            try:
+                server = ThreadingHTTPServer((host, p), BiostatHandler)
+                port = p
+                break
+            except OSError:
+                continue
     if server is None:
         raise RuntimeError("無法綁定可用連接埠 (8765-8774)。")
 
     url = f"http://127.0.0.1:{port}/"
     print(f"生統統計與繪圖網站已啟動：{url}")
     print("按 Ctrl+C 可停止伺服器。")
-    if os.environ.get("NO_BROWSER") != "1":
+    if os.environ.get("NO_BROWSER") != "1" and host in ("127.0.0.1", "localhost"):
         threading.Timer(0.8, lambda: webbrowser.open(url)).start()
     try:
         server.serve_forever()
