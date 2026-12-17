@@ -218,8 +218,12 @@
         <div>
           <p class="font-bold">⚠️ 尚未偵測到本機 Python 生統引擎（<code>app.py</code>）</p>
           <p class="mt-0.5 text-xs text-amber-800">
-            「總覽儀表板」可離線使用；若要執行「統計檢定（SciPy / Statsmodels）」、「Seaborn 投稿級繪圖」與「KM / Cox 存活分析（Lifelines）」，請雙擊資料夾內的 <code>啟動生統網站.command</code> 或於終端機執行 <code>python3 app.py</code> 後重新整理。
+            「總覽儀表板」可離線使用。若網站由 GitHub Pages 開啟，請先部署本專案的 Python 引擎並填入引擎網址；本機使用可雙擊 <code>啟動生統網站.command</code>。
           </p>
+          <div class="mt-2 flex flex-col gap-2 sm:flex-row">
+            <input id="backendUrlInput" type="url" placeholder="Python 引擎網址，例如 https://biostat-api.onrender.com" class="min-w-0 flex-1 rounded-lg border border-amber-300 bg-white px-3 py-1.5 text-xs text-slate-800" />
+            <button id="saveBackendUrlBtn" type="button" class="shrink-0 rounded-lg bg-sky-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-sky-800">儲存並連線</button>
+          </div>
         </div>
         <button id="retryBackendBtn" type="button" class="shrink-0 rounded-xl bg-amber-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-amber-700">重新連線檢查</button>
       </div>
@@ -1183,7 +1187,9 @@
       const badge = document.getElementById('backendStatusBadge');
       const banner = document.getElementById('backendOfflineBanner');
       const candidates = [];
-      if (window.location.protocol.startsWith('http')) candidates.push('');
+      const configuredBase = (localStorage.getItem('biostatBackendUrl') || '').trim().replace(/\/$/, '');
+      if (configuredBase) candidates.push(configuredBase);
+      if (window.location.protocol.startsWith('http') && !window.location.hostname.endsWith('github.io')) candidates.push('');
       for (let port = 8765; port <= 8774; port++) {
         const base = `http://127.0.0.1:${port}`;
         if (!candidates.includes(base)) candidates.push(base);
@@ -2470,6 +2476,28 @@
     document.getElementById('exportFilteredBtn').addEventListener('click', exportFilteredCSV);
     document.getElementById('closeToastBtn').addEventListener('click', () => document.getElementById('statusToast').classList.add('hidden'));
     document.getElementById('retryBackendBtn').addEventListener('click', checkBackendHealth);
+    document.getElementById('saveBackendUrlBtn').addEventListener('click', async () => {
+      const input = document.getElementById('backendUrlInput');
+      let base = input.value.trim();
+      if (!base) {
+        localStorage.removeItem('biostatBackendUrl');
+        showToast('已清除自訂 Python 引擎網址。', 'success');
+      } else {
+        try {
+          const url = new URL(base);
+          if (!['http:', 'https:'].includes(url.protocol)) throw new Error();
+          base = url.origin;
+          localStorage.setItem('biostatBackendUrl', base);
+          input.value = base;
+          showToast('已儲存 Python 引擎網址，正在連線...', 'success');
+        } catch (_) {
+          showToast('請輸入有效的 http:// 或 https:// 引擎網址。', 'error');
+          return;
+        }
+      }
+      await checkBackendHealth();
+    });
+    document.getElementById('backendUrlInput').value = localStorage.getItem('biostatBackendUrl') || '';
     document.getElementById('useFilteredForAnalysis').addEventListener('change', () => {
       document.getElementById('analysisRowCountBadge').textContent = getAnalysisRows().length.toLocaleString('zh-TW');
     });
