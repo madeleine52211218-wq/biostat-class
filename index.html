@@ -1182,7 +1182,12 @@
     async function checkBackendHealth() {
       const badge = document.getElementById('backendStatusBadge');
       const banner = document.getElementById('backendOfflineBanner');
-      const candidates = window.location.protocol.startsWith('http') ? [''] : ['http://127.0.0.1:8765'];
+      const candidates = [];
+      if (window.location.protocol.startsWith('http')) candidates.push('');
+      for (let port = 8765; port <= 8774; port++) {
+        const base = `http://127.0.0.1:${port}`;
+        if (!candidates.includes(base)) candidates.push(base);
+      }
 
       for (const base of candidates) {
         try {
@@ -2586,6 +2591,9 @@
     // Init
     loadDataset(DEFAULT_RAW_DATA, Object.keys(DEFAULT_RAW_DATA[0]), { ...DEFAULT_META });
     checkBackendHealth();
+    setInterval(() => {
+      if (!state.backendOnline) checkBackendHealth();
+    }, 3000);
   </script>
 </body>
 </html>
