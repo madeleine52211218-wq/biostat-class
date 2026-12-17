@@ -6,6 +6,7 @@
   <title>生統互動式數據分析與投稿級繪圖平台</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;600;700&display=swap" rel="stylesheet" />
@@ -21,11 +22,39 @@
     };
   </script>
   <style>
-    body {
-      font-family: "Noto Sans TC", "Inter", system-ui, -apple-system, sans-serif;
-      background-color: #f8fafc;
-      color: #0f172a;
+    :root {
+      --ocean-950: #083344;
+      --ocean-700: #0369a1;
+      --ocean-600: #0284c7;
+      --ocean-500: #0ea5e9;
+      --ocean-100: #e0f2fe;
+      --ocean-50: #f0f9ff;
     }
+    body {
+      position: relative;
+      font-family: "Noto Sans TC", "Inter", system-ui, -apple-system, sans-serif;
+      background:
+        radial-gradient(circle at 12% 18%, rgba(186, 230, 253, 0.62), transparent 24rem),
+        radial-gradient(circle at 88% 72%, rgba(125, 211, 252, 0.38), transparent 28rem),
+        linear-gradient(145deg, #f0f9ff 0%, #ecfeff 52%, #e0f2fe 100%);
+      background-attachment: fixed;
+      color: #0f172a;
+      min-height: 100vh;
+    }
+    .marine-background {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      pointer-events: none;
+      overflow: hidden;
+      opacity: 0.55;
+    }
+    .marine-background svg { width: 100%; height: 100%; }
+    .marine-whale { animation: oceanFloat 12s ease-in-out infinite alternate; transform-origin: center; }
+    .marine-bubble { animation: bubbleRise 7s ease-in-out infinite; }
+    @keyframes oceanFloat { from { transform: translateY(0) translateX(-8px); } to { transform: translateY(-14px) translateX(10px); } }
+    @keyframes bubbleRise { 0%,100% { transform: translateY(8px); opacity: .12; } 50% { transform: translateY(-18px); opacity: .28; } }
+
     .kpi-card {
       transition: transform 0.18s ease, box-shadow 0.18s ease;
     }
@@ -39,9 +68,30 @@
       width: 100%;
     }
     .tab-btn-active {
-      background-color: #eef2ff;
-      color: #4338ca;
-      border-color: #c7d2fe;
+      background-color: #e0f2fe;
+      color: #0369a1;
+      border-color: #7dd3fc;
+    }
+
+    /* Ocean blue theme overrides for existing Tailwind utility classes */
+    .bg-indigo-600, .bg-indigo-700 { background-color: var(--ocean-600) !important; }
+    .hover\:bg-indigo-700:hover { background-color: var(--ocean-700) !important; }
+    .bg-indigo-50, .bg-indigo-100 { background-color: var(--ocean-50) !important; }
+    .text-indigo-600, .text-indigo-700, .text-indigo-900 { color: var(--ocean-700) !important; }
+    .border-indigo-100, .border-indigo-200, .border-indigo-300, .border-indigo-400 { border-color: #bae6fd !important; }
+    .ring-indigo-600\/20 { --tw-ring-color: rgba(14, 165, 233, 0.20) !important; }
+    .selection\:bg-indigo-100::selection { background-color: #bae6fd !important; }
+    .selection\:text-indigo-900::selection { color: var(--ocean-950) !important; }
+    .bg-gradient-to-br.from-indigo-600 { background-image: linear-gradient(to bottom right, #0284c7, #06b6d4) !important; }
+    .accent-indigo-600 { accent-color: var(--ocean-600) !important; }
+    .focus\:border-indigo-500:focus { border-color: var(--ocean-500) !important; }
+    .focus\:ring-indigo-500:focus { --tw-ring-color: rgba(14, 165, 233, 0.35) !important; }
+    .text-indigo-600 input { accent-color: var(--ocean-600); }
+
+    header { background-color: rgba(240, 249, 255, 0.94) !important; }
+    main { position: relative; z-index: 1; }
+    main > section, main section.rounded-2xl, main article.rounded-2xl {
+      backdrop-filter: blur(3px);
     }
     .sig-badge {
       display: inline-flex;
@@ -54,10 +104,28 @@
   </style>
 </head>
 <body class="min-h-screen antialiased selection:bg-indigo-100 selection:text-indigo-900">
+  <div class="marine-background" aria-hidden="true">
+    <svg viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <g opacity="0.9" fill="#38bdf8">
+        <circle class="marine-bubble" cx="112" cy="250" r="8"/><circle class="marine-bubble" cx="133" cy="216" r="4"/><circle class="marine-bubble" cx="151" cy="188" r="6"/>
+        <circle class="marine-bubble" cx="1280" cy="710" r="7"/><circle class="marine-bubble" cx="1302" cy="676" r="4"/><circle class="marine-bubble" cx="1320" cy="638" r="5"/>
+      </g>
+      <g class="marine-whale" fill="#0369a1" opacity="0.28">
+        <path d="M105 525c34-64 105-96 190-96 78 0 140 24 194 68 33 27 59 33 86 21 22-10 37-29 51-51-3 39-18 71-48 92 44 20 76 51 92 92-48-13-92-34-132-65-52 39-118 60-199 60-111 0-190-41-234-121z"/>
+        <path d="M244 603c-21 32-49 58-84 75 1-42 16-77 45-105 18-17 31-25 39-24z" opacity="0.8"/>
+      </g>
+      <g fill="#0284c7" opacity="0.20">
+        <path d="M1128 182c27-38 67-58 117-56 31 1 58 12 78 32 25 24 43 55 55 92-44-25-85-31-123-18-39 14-70 38-93 72-6-47-16-88-34-122z"/>
+        <path d="M1248 132c16-20 34-35 55-45-7 26-20 46-39 61z"/>
+        <path d="M1112 205c-38 3-68 15-91 37 36 7 66 4 90-8z"/>
+      </g>
+    </svg>
+  </div>
+
   <!-- Drag & Drop Overlay -->
   <div id="dropOverlay" class="fixed inset-0 z-50 hidden items-center justify-center bg-indigo-950/40 backdrop-blur-sm">
     <div class="rounded-2xl border-2 border-dashed border-indigo-400 bg-white px-10 py-8 text-center shadow-2xl">
-      <p class="text-lg font-bold text-slate-900">放開滑鼠以上傳 CSV 檔案</p>
+      <p class="text-lg font-bold text-slate-900">放開滑鼠以上傳 Excel 或 CSV 檔案</p>
       <p class="mt-1 text-sm text-slate-500">所有分頁（總覽儀表板、統計檢定、Seaborn 繪圖、KM / Cox 存活分析）將同步切換至新資料</p>
     </div>
   </div>
@@ -95,8 +163,8 @@
             <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5" />
             </svg>
-            上傳 CSV 檔案
-            <input id="csvFileInput" type="file" accept=".csv,text/csv" class="hidden" />
+            上傳 Excel / CSV
+            <input id="csvFileInput" type="file" accept=".csv,.xls,.xlsx,text/csv,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" class="hidden" />
           </label>
 
           <button id="exportFilteredBtn" type="button" class="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-700 shadow-sm transition hover:bg-slate-50">
@@ -222,6 +290,93 @@
               <button type="button" data-gran="year" class="gran-btn rounded-md px-2.5 py-1 transition">依年</button>
               <button type="button" data-gran="month" class="gran-btn rounded-md px-2.5 py-1 transition">依月</button>
             </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Dashboard Chart Adjustment Panel -->
+      <section class="rounded-2xl border border-indigo-100 bg-white p-4 shadow-sm">
+        <div class="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
+          <div>
+            <div class="flex items-center gap-2">
+              <h2 class="text-base font-bold text-slate-900">圖形調整（儀表板）</h2>
+              <span class="rounded-full bg-indigo-50 px-2 py-0.5 text-[11px] font-semibold text-indigo-700">即時套用</span>
+            </div>
+            <p class="mt-0.5 text-xs text-slate-500">可分別調整折線圖、長條圖與圓餅圖；調整結果會立即顯示。</p>
+          </div>
+          <button id="resetDashboardChartStyleBtn" type="button" class="rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100">恢復預設樣式</button>
+        </div>
+        <div class="mt-3 grid grid-cols-2 gap-2.5 text-xs md:grid-cols-4 lg:grid-cols-8">
+          <div>
+            <label for="dashChartTarget" class="mb-1 block font-semibold text-slate-600">圖形</label>
+            <select id="dashChartTarget" class="w-full rounded-lg border border-slate-200 bg-slate-50 px-2 py-1.5">
+              <option value="line">折線圖</option><option value="bar">長條圖</option><option value="pie">圓餅圖</option>
+            </select>
+          </div>
+          <div>
+            <label for="dashChartTitle" class="mb-1 block font-semibold text-slate-600">標題</label>
+            <input id="dashChartTitle" type="text" placeholder="自動標題" class="w-full rounded-lg border border-slate-200 bg-slate-50 px-2 py-1.5" />
+          </div>
+          <div>
+            <label for="dashChartColor" class="mb-1 block font-semibold text-slate-600">主色</label>
+            <input id="dashChartColor" type="color" value="#4f46e5" class="h-[34px] w-full rounded-lg border border-slate-200 bg-slate-50 p-1" />
+          </div>
+          <div>
+            <label for="dashChartFont" class="mb-1 block font-semibold text-slate-600">字級：<span id="dashChartFontVal">12</span></label>
+            <input id="dashChartFont" type="range" min="9" max="18" value="12" class="mt-2 w-full accent-indigo-600" />
+          </div>
+          <div>
+            <label for="dashChartHeight" class="mb-1 block font-semibold text-slate-600">高度：<span id="dashChartHeightVal">320</span>px</label>
+            <input id="dashChartHeight" type="range" min="240" max="520" step="10" value="320" class="mt-2 w-full accent-indigo-600" />
+          </div>
+          <div>
+            <label for="dashChartRotation" class="mb-1 block font-semibold text-slate-600">X 軸旋轉</label>
+            <select id="dashChartRotation" class="w-full rounded-lg border border-slate-200 bg-slate-50 px-2 py-1.5">
+              <option value="0">0°</option><option value="30">30°</option><option value="45">45°</option><option value="90">90°</option>
+            </select>
+          </div>
+          <div class="flex flex-col justify-end gap-1.5 pb-1">
+            <label class="inline-flex items-center gap-1.5"><input id="dashChartLegend" type="checkbox" checked class="rounded text-indigo-600" /> 圖例</label>
+            <label class="inline-flex items-center gap-1.5"><input id="dashChartGrid" type="checkbox" checked class="rounded text-indigo-600" /> 格線</label>
+          </div>
+          <div class="flex flex-col justify-end gap-1.5 pb-1">
+            <label class="inline-flex items-center gap-1.5"><input id="dashChartBeginZero" type="checkbox" checked class="rounded text-indigo-600" /> 從零開始</label>
+          </div>
+        </div>
+      </section>
+
+      <!-- Missing Value Cleanup -->
+      <section class="rounded-2xl border border-rose-100 bg-white p-4 shadow-sm">
+        <div class="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
+          <div>
+            <div class="flex items-center gap-2">
+              <h2 class="text-base font-bold text-slate-900">刪除缺失值資料列</h2>
+              <span id="missingDataCountBadge" class="rounded-full bg-rose-50 px-2 py-0.5 text-[11px] font-semibold text-rose-700">檢查中</span>
+            </div>
+            <p class="mt-0.5 text-xs text-slate-500">只刪除「選取欄位中有缺失值」的資料列，不會清除沒有缺失值的完整資料。</p>
+          </div>
+          <button id="undoMissingCleanupBtn" type="button" disabled class="hidden rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-40">復原刪除</button>
+        </div>
+        <div class="mt-3 grid grid-cols-1 gap-2.5 text-xs md:grid-cols-3 lg:grid-cols-5">
+          <div>
+            <label for="missingColumnSelect" class="mb-1 block font-semibold text-slate-600">選取欄位</label>
+            <select id="missingColumnSelect" class="w-full rounded-lg border border-slate-200 bg-slate-50 px-2 py-1.5">
+              <option value="ALL">所有欄位（任一欄有缺失）</option>
+            </select>
+          </div>
+          <div>
+            <label for="missingScopeSelect" class="mb-1 block font-semibold text-slate-600">刪除範圍</label>
+            <select id="missingScopeSelect" class="w-full rounded-lg border border-slate-200 bg-slate-50 px-2 py-1.5">
+              <option value="filtered">僅刪除目前篩選範圍</option>
+              <option value="all">刪除整份資料集中的符合列</option>
+            </select>
+          </div>
+          <div class="md:col-span-1 lg:col-span-2">
+            <label class="mb-1 block font-semibold text-slate-600">預覽</label>
+            <div id="missingDataPreview" class="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-slate-600">尚未檢查</div>
+          </div>
+          <div class="flex items-end">
+            <button id="deleteMissingRowsBtn" type="button" class="w-full rounded-lg bg-rose-600 px-3 py-2 font-semibold text-white shadow-sm hover:bg-rose-700">刪除符合的資料列</button>
           </div>
         </div>
       </section>
@@ -370,6 +525,7 @@
               <option value="anova">多組比較：One-way ANOVA / Kruskal-Wallis</option>
               <option value="chi2">類別關聯：卡方檢定 (Chi-square / Fisher)</option>
               <option value="pearson">相關分析：Pearson r / Spearman ρ</option>
+              <option value="roc">ROC 分析：AUC / Youden 最佳切點</option>
             </select>
           </div>
 
@@ -386,6 +542,11 @@
           <div id="statVar2Wrap" class="hidden">
             <label id="statVar2Label" for="statVar2" class="mb-1.5 block text-xs font-semibold text-slate-600">第二變數 (X / 類別 2)</label>
             <select id="statVar2" class="w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2 text-sm text-slate-800"></select>
+          </div>
+
+          <div id="statPositiveWrap" class="hidden">
+            <label for="statPositiveValue" class="mb-1.5 block text-xs font-semibold text-slate-600">陽性／事件類別</label>
+            <select id="statPositiveValue" class="w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2 text-sm text-slate-800"></select>
           </div>
 
           <div id="statTwoGroupPickWrap" class="hidden lg:col-span-4">
@@ -631,10 +792,25 @@
                 <option value="PingFang TC">PingFang TC</option>
               </select>
             </div>
+            <div class="grid grid-cols-2 gap-2 text-xs">
+              <input id="kmTitle" type="text" placeholder="KM 圖標題（留空自動）" class="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5" />
+              <input id="kmFontSize" type="number" min="8" max="18" step="0.5" value="11" placeholder="字級 pt" class="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5" />
+              <input id="kmXMin" type="number" step="any" placeholder="X 最小值" class="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5" />
+              <input id="kmXMax" type="number" step="any" placeholder="X 最大值" class="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5" />
+              <input id="kmWidth" type="number" min="4" max="14" step="0.5" value="8.2" placeholder="寬 (in)" class="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5" />
+              <input id="kmDpi" type="number" min="72" max="600" step="10" value="300" placeholder="DPI" class="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5" />
+            </div>
             <div class="flex flex-wrap gap-3 text-xs">
               <label class="inline-flex items-center gap-1.5"><input id="kmShowCI" type="checkbox" checked class="rounded text-indigo-600" /> 95% 信賴區間陰影</label>
               <label class="inline-flex items-center gap-1.5"><input id="kmShowCensors" type="checkbox" checked class="rounded text-indigo-600" /> 設限標記 (+)</label>
               <label class="inline-flex items-center gap-1.5"><input id="kmShowRiskTable" type="checkbox" checked class="rounded text-indigo-600" /> At-Risk 人數表</label>
+            </div>
+            <p class="text-xs font-semibold text-slate-600">Cox 森林圖出版樣式：</p>
+            <div class="grid grid-cols-2 gap-2 text-xs">
+              <input id="coxTitle" type="text" placeholder="Cox 圖標題（留空自動）" class="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5" />
+              <input id="coxFontSize" type="number" min="8" max="18" step="0.5" value="11" placeholder="字級 pt" class="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5" />
+              <input id="coxWidth" type="number" min="4" max="14" step="0.5" value="8.4" placeholder="寬 (in)" class="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5" />
+              <input id="coxDpi" type="number" min="72" max="600" step="10" value="300" placeholder="DPI" class="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5" />
             </div>
           </div>
         </div>
@@ -748,6 +924,11 @@
       aggMode: 'avg',
       granularity: 'year',
       pieMode: 'count',
+      chartSettings: {
+        line: { title: '', fontSize: 12, legend: true, grid: true, beginZero: true, rotation: 0, color: '#4f46e5', height: 320 },
+        bar: { title: '', fontSize: 12, legend: false, grid: true, beginZero: true, rotation: 0, color: '#4f46e5', height: 320 },
+        pie: { title: '', fontSize: 12, legend: true, grid: false, beginZero: true, rotation: 0, color: '#4f46e5', height: 320 }
+      },
       filters: { year: 'ALL', startDate: '', endDate: '', category: 'ALL', search: '' },
       sort: { col: '', dir: 'desc' },
       page: 1,
@@ -755,7 +936,9 @@
       meta: { ...DEFAULT_META },
       lastSeabornResult: null,
       lastKmResult: null,
-      lastCoxResult: null
+      lastCoxResult: null,
+      lastRocResult: null,
+      missingCleanupBackups: []
     };
 
     let lineChartInstance = null;
@@ -780,6 +963,40 @@
       if (!cleaned || /^(na|n\/a|null|nan|-)$/i.test(cleaned)) return null;
       const num = Number(cleaned);
       return Number.isFinite(num) ? num : null;
+    }
+
+    function isMissingValue(val) {
+      if (val === null || val === undefined) return true;
+      const s = String(val).trim();
+      if (s === '') return true;
+      return /^(na|n\/a|null|nil|nan|none|missing|缺失|未知|無)$/i.test(s);
+    }
+
+    function getMissingTargetRows() {
+      const scope = document.getElementById('missingScopeSelect')?.value || 'filtered';
+      return scope === 'all' ? state.rawRows : getFilteredRows();
+    }
+
+    function getSelectedMissingColumns() {
+      const selected = document.getElementById('missingColumnSelect')?.value || 'ALL';
+      return selected === 'ALL' ? state.columns : [selected];
+    }
+
+    function rowHasMissingInColumns(row, cols) {
+      return cols.some(col => isMissingValue(row[col]));
+    }
+
+    function updateMissingDataPreview() {
+      const badge = document.getElementById('missingDataCountBadge');
+      const preview = document.getElementById('missingDataPreview');
+      if (!badge || !preview || !state.columns.length) return;
+      const rows = getMissingTargetRows();
+      const cols = getSelectedMissingColumns();
+      const count = rows.filter(row => rowHasMissingInColumns(row, cols)).length;
+      badge.textContent = `${count} 筆符合`;
+      badge.className = `rounded-full px-2 py-0.5 text-[11px] font-semibold ${count ? 'bg-rose-50 text-rose-700' : 'bg-emerald-50 text-emerald-700'}`;
+      const scopeLabel = document.getElementById('missingScopeSelect')?.value === 'all' ? '整份資料集' : '目前篩選範圍';
+      preview.textContent = `${scopeLabel}共 ${rows.length} 筆；選取欄位將刪除 ${count} 筆，保留 ${rows.length - count} 筆。`;
     }
 
     function parseDateISO(val) {
@@ -1013,7 +1230,7 @@
     // =========================================================================
     // 5. Dataset Loading & Dashboard Rendering
     // =========================================================================
-    function loadDataset(rows, columns, meta) {
+    function loadDataset(rows, columns, meta, preserveMissingBackups = false) {
       state.rawRows = rows;
       state.columns = columns;
       state.meta = meta;
@@ -1038,9 +1255,14 @@
       state.filters = { year: 'ALL', startDate: '', endDate: '', category: 'ALL', search: '' };
       state.sort = { col: state.valueField || state.dateField || state.columns[0], dir: 'desc' };
       state.page = 1;
+      if (!preserveMissingBackups) state.missingCleanupBackups = [];
 
       updateHeaderUI();
       populateFieldSelectors();
+      if (!preserveMissingBackups) {
+        const undoBtn = document.getElementById('undoMissingCleanupBtn');
+        if (undoBtn) { undoBtn.disabled = true; undoBtn.classList.add('hidden'); }
+      }
       populateFilterOptions();
       populateBiostatControls();
       renderAll();
@@ -1050,7 +1272,7 @@
       const badge = document.getElementById('datasetBadge');
       const desc = document.getElementById('datasetDesc');
       const restoreBtn = document.getElementById('restoreDefaultBtn');
-      badge.innerHTML = `<span class="h-1.5 w-1.5 rounded-full ${state.meta.isBuiltIn ? 'bg-indigo-600' : 'bg-emerald-600'}"></span> ${state.meta.isBuiltIn ? '內建資料' : '已匯入 CSV'}：${state.meta.name}`;
+      badge.innerHTML = `<span class="h-1.5 w-1.5 rounded-full ${state.meta.isBuiltIn ? 'bg-indigo-600' : 'bg-emerald-600'}"></span> ${state.meta.isBuiltIn ? '內建資料' : '已匯入資料'}：${state.meta.name}`;
       desc.textContent = `資料來源：${state.meta.sourceDesc}`;
       restoreBtn.classList.toggle('hidden', state.meta.isBuiltIn);
       restoreBtn.classList.toggle('inline-flex', !state.meta.isBuiltIn);
@@ -1070,6 +1292,13 @@
       catSel.value = state.categoryField;
       valSel.innerHTML = (numCols.length ? numCols : state.columns).map(c => `<option value="${escapeHtml(c)}">${escapeHtml(getShortLabel(c))}</option>`).join('');
       valSel.value = state.valueField;
+
+      const missingSel = document.getElementById('missingColumnSelect');
+      if (missingSel) {
+        missingSel.innerHTML = `<option value="ALL">所有欄位（任一欄有缺失）</option>` + state.columns.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(getShortLabel(c))}</option>`).join('');
+        missingSel.value = 'ALL';
+      }
+      updateMissingDataPreview();
     }
 
     function populateFilterOptions() {
@@ -1150,6 +1379,7 @@
       renderBarChart(filtered);
       renderPieChart(filtered);
       renderTable(filtered);
+      updateMissingDataPreview();
     }
 
     function updateToggleButtons() {
@@ -1240,17 +1470,19 @@
         return b.validCount ? Number((b.sum / b.validCount).toFixed(2)) : 0;
       });
       const countData = labels.map(k => buckets[k].count);
+      const cs = state.chartSettings.line;
 
       if (lineChartInstance) lineChartInstance.destroy();
+      document.querySelector('#trendLineChart').parentElement.style.height = `${cs.height}px`;
       const datasets = [{
         label: state.aggMode === 'count' ? '紀錄筆數' : `${getShortLabel(state.valueField)} (${aggLabel})`,
         data: metricData,
-        borderColor: '#4f46e5',
+        borderColor: cs.color,
         backgroundColor: 'rgba(79, 70, 229, 0.12)',
         borderWidth: 2.5,
         pointRadius: 4,
         pointBackgroundColor: '#ffffff',
-        pointBorderColor: '#4f46e5',
+        pointBorderColor: cs.color,
         tension: 0.32,
         fill: true,
         yAxisID: 'y'
@@ -1276,11 +1508,14 @@
           responsive: true,
           maintainAspectRatio: false,
           interaction: { mode: 'index', intersect: false },
-          plugins: { legend: { position: 'top', align: 'end', labels: { usePointStyle: true, boxWidth: 8 } } },
+          plugins: {
+            title: { display: !!cs.title, text: cs.title, font: { size: cs.fontSize + 2, weight: 'bold' } },
+            legend: { display: cs.legend, position: 'top', align: 'end', labels: { usePointStyle: true, boxWidth: 8, font: { size: cs.fontSize } } }
+          },
           scales: {
-            x: { grid: { display: false } },
-            y: { beginAtZero: true, grid: { color: '#f1f5f9' } },
-            ...(state.aggMode !== 'count' ? { y1: { position: 'right', beginAtZero: true, grid: { drawOnChartArea: false } } } : {})
+            x: { grid: { display: false }, ticks: { rotation: cs.rotation, font: { size: cs.fontSize } } },
+            y: { beginAtZero: cs.beginZero, grid: { display: cs.grid, color: '#f1f5f9' }, ticks: { font: { size: cs.fontSize } } },
+            ...(state.aggMode !== 'count' ? { y1: { position: 'right', beginAtZero: cs.beginZero, grid: { drawOnChartArea: cs.grid }, ticks: { font: { size: cs.fontSize } } } } : {})
           }
         }
       });
@@ -1311,6 +1546,8 @@
       document.getElementById('barChartBadge').textContent = `${getShortLabel(state.categoryField)}・${aggLabel}`;
 
       if (barChartInstance) barChartInstance.destroy();
+      const cs = state.chartSettings.bar;
+      document.querySelector('#categoryBarChart').parentElement.style.height = `${cs.height}px`;
       barChartInstance = new Chart(ctx, {
         type: 'bar',
         data: {
@@ -1318,7 +1555,7 @@
           datasets: [{
             label: aggLabel,
             data,
-            backgroundColor: labels.map((l, idx) => state.filters.category === l ? '#f59e0b' : CHART_COLORS[idx % CHART_COLORS.length] + 'dd'),
+            backgroundColor: labels.map((l, idx) => state.filters.category === l ? '#f59e0b' : (idx === 0 ? cs.color + 'dd' : CHART_COLORS[idx % CHART_COLORS.length] + 'dd')),
             borderRadius: 6,
             maxBarThickness: 42
           }]
@@ -1336,7 +1573,8 @@
             }
           },
           plugins: {
-            legend: { display: false },
+            title: { display: !!cs.title, text: cs.title, font: { size: cs.fontSize + 2, weight: 'bold' } },
+            legend: { display: cs.legend, labels: { font: { size: cs.fontSize } } },
             tooltip: {
               callbacks: {
                 afterLabel: (c) => {
@@ -1346,7 +1584,7 @@
               }
             }
           },
-          scales: { x: { grid: { display: false } }, y: { beginAtZero: true, grid: { color: '#f1f5f9' } } }
+          scales: { x: { grid: { display: false }, ticks: { rotation: cs.rotation, font: { size: cs.fontSize } } }, y: { beginAtZero: cs.beginZero, grid: { display: cs.grid, color: '#f1f5f9' }, ticks: { font: { size: cs.fontSize } } } }
         }
       });
     }
@@ -1367,21 +1605,25 @@
       document.getElementById('pieChartSub').textContent = `${getShortLabel(state.categoryField)}之${metric === 'count' ? '樣本筆數' : getShortLabel(state.valueField)}佔比`;
 
       if (pieChartInstance) pieChartInstance.destroy();
+      const cs = state.chartSettings.pie;
+      document.querySelector('#categoryPieChart').parentElement.style.height = `${cs.height}px`;
       pieChartInstance = new Chart(ctx, {
         type: 'doughnut',
         data: {
           labels,
-          datasets: [{ data, backgroundColor: labels.map((_, idx) => CHART_COLORS[idx % CHART_COLORS.length]), borderWidth: 2, borderColor: '#fff' }]
+          datasets: [{ data, backgroundColor: labels.map((_, idx) => idx === 0 ? cs.color : CHART_COLORS[idx % CHART_COLORS.length]), borderWidth: 2, borderColor: '#fff' }]
         },
         options: {
           responsive: true,
           maintainAspectRatio: false,
           cutout: '58%',
           plugins: {
+            title: { display: !!cs.title, text: cs.title, font: { size: cs.fontSize + 2, weight: 'bold' } },
             legend: {
+              display: cs.legend,
               position: 'right',
               labels: {
-                usePointStyle: true, boxWidth: 10, font: { size: 11 },
+                usePointStyle: true, boxWidth: 10, font: { size: cs.fontSize },
                 generateLabels: (chart) => chart.data.labels.map((label, i) => {
                   const v = chart.data.datasets[0].data[i];
                   const p = total > 0 ? ((v / total) * 100).toFixed(1) : '0.0';
@@ -1510,6 +1752,7 @@
       const gWrap = document.getElementById('statGroupWrap');
       const v2Wrap = document.getElementById('statVar2Wrap');
       const twoPick = document.getElementById('statTwoGroupPickWrap');
+      const positiveWrap = document.getElementById('statPositiveWrap');
       const numCols = state.columns.filter(c => state.columnTypes[c] === 'numeric');
       const catCols = state.columns.filter(c => state.columnTypes[c] !== 'numeric' || new Set(state.rawRows.map(r => r[c])).size <= 15);
       const optHtml = (list) => list.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(getShortLabel(c))}</option>`).join('');
@@ -1518,6 +1761,7 @@
       gWrap.classList.remove('hidden');
       v2Wrap.classList.add('hidden');
       twoPick.classList.add('hidden');
+      positiveWrap.classList.add('hidden');
 
       if (m === 'descriptive') {
         document.getElementById('statVar1Label').textContent = '數值變數';
@@ -1566,6 +1810,31 @@
           document.getElementById('statVar1').value = 'Diagnosis Age';
           document.getElementById('statVar2').value = 'Overall Survival (Months)';
         }
+      } else if (m === 'roc') {
+        gWrap.classList.add('hidden');
+        v2Wrap.classList.remove('hidden');
+        positiveWrap.classList.remove('hidden');
+        document.getElementById('statVar1Label').textContent = '預測分數／指標（數值）';
+        document.getElementById('statVar2Label').textContent = '結果／事件變數';
+        document.getElementById('statVar1').innerHTML = optHtml(numCols.length ? numCols : state.columns);
+        document.getElementById('statVar2').innerHTML = optHtml(state.columns);
+
+        const outcomeSelect = document.getElementById('statVar2');
+        const updatePositiveOptions = () => {
+          const outcomeCol = outcomeSelect.value;
+          const values = [...new Set(getAnalysisRows().map(r => r[outcomeCol]).filter(v => v !== null && v !== undefined && String(v).trim() !== '').map(v => String(v).trim()))];
+          document.getElementById('statPositiveValue').innerHTML = values.map(v => `<option value="${escapeHtml(v)}">${escapeHtml(v)}</option>`).join('');
+          if (values.includes('1')) document.getElementById('statPositiveValue').value = '1';
+          else if (values.length >= 2) document.getElementById('statPositiveValue').value = values[values.length - 1];
+        };
+        outcomeSelect.onchange = updatePositiveOptions;
+        if (state.meta.isBuiltIn) {
+          const ageCol = numCols.find(c => /age|年齡/i.test(c));
+          if (ageCol) document.getElementById('statVar1').value = ageCol;
+          const eventCol = state.columns.find(c => /event|status|事件|狀態/i.test(c));
+          if (eventCol) document.getElementById('statVar2').value = eventCol;
+        }
+        updatePositiveOptions();
       }
     }
 
@@ -1633,6 +1902,15 @@
             value2_col: document.getElementById('statVar2').value
           });
           renderCorrelationResult(data);
+        } else if (method === 'roc') {
+          const data = await callApi('/api/stats/roc', {
+            rows,
+            score_col: document.getElementById('statVar1').value,
+            outcome_col: document.getElementById('statVar2').value,
+            positive_value: document.getElementById('statPositiveValue').value
+          });
+          state.lastRocResult = data;
+          renderROCResult(data);
         }
       } catch (err) {
         area.innerHTML = `<div class="rounded-2xl border border-rose-200 bg-rose-50 p-5 text-sm text-rose-800">⚠️ ${escapeHtml(err.message)}</div>`;
@@ -1840,8 +2118,55 @@
         </div>`;
     }
 
-    // =========================================================================
-    // 8. Seaborn Publication Plotting
+    function renderROCResult(res) {
+      const area = document.getElementById('statsResultArea');
+      const b = res.best;
+      area.innerHTML = `
+        <div class="grid grid-cols-1 gap-4 lg:grid-cols-12">
+          <div class="rounded-2xl border border-indigo-200 bg-white p-5 shadow-sm lg:col-span-7">
+            <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+              <div>
+                <h3 class="text-base font-bold text-slate-900">ROC 曲線與判別效能</h3>
+                <p class="text-xs text-slate-500">陽性類別：${escapeHtml(res.positive_value)}｜有效樣本 N = ${res.n_total}</p>
+              </div>
+              <div class="flex gap-2">
+                <button type="button" onclick="downloadDataUrl('roc_curve.png', 'data:image/png;base64,${res.png_base64}')" class="rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-semibold hover:bg-slate-50">PNG</button>
+                <button type="button" id="rocSvgDownloadPlaceholder" class="rounded-lg bg-emerald-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-emerald-700">SVG</button>
+              </div>
+            </div>
+            <div class="mt-4 flex justify-center rounded-xl bg-slate-50 p-3">
+              <img src="data:image/png;base64,${res.png_base64}" alt="ROC Curve" class="max-h-[520px] w-auto rounded-lg" />
+            </div>
+          </div>
+          <div class="space-y-4 lg:col-span-5">
+            <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+              <h3 class="text-sm font-bold text-slate-900">AUC 判別力</h3>
+              <dl class="mt-3 grid grid-cols-2 gap-3 text-sm">
+                <div class="rounded-xl bg-indigo-50 p-3"><dt class="text-xs text-indigo-600">AUC</dt><dd class="mt-1 text-2xl font-bold text-indigo-700">${res.auc.toFixed(4)}</dd></div>
+                <div class="rounded-xl bg-slate-50 p-3"><dt class="text-xs text-slate-500">95% CI</dt><dd class="mt-1 text-lg font-bold">[${res.auc_ci95_low.toFixed(4)}, ${res.auc_ci95_high.toFixed(4)}]</dd></div>
+                <div class="rounded-xl bg-slate-50 p-3"><dt class="text-xs text-slate-500">陽性／陰性</dt><dd class="mt-1 text-lg font-bold">${res.n_positive} ／ ${res.n_negative}</dd></div>
+                <div class="rounded-xl bg-slate-50 p-3"><dt class="text-xs text-slate-500">Youden J</dt><dd class="mt-1 text-lg font-bold">${b.youden_j.toFixed(4)}</dd></div>
+              </dl>
+            </div>
+            <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+              <h3 class="text-sm font-bold text-slate-900">Youden 最大指數最佳切點</h3>
+              <dl class="mt-3 grid grid-cols-2 gap-3 text-sm">
+                <div class="rounded-xl bg-slate-50 p-3"><dt class="text-xs text-slate-500">最佳閾值 ≥</dt><dd class="mt-1 text-lg font-bold text-rose-700">${formatNumber(b.threshold, 4)}</dd></div>
+                <div class="rounded-xl bg-slate-50 p-3"><dt class="text-xs text-slate-500">準確度</dt><dd class="mt-1 text-lg font-bold">${(b.accuracy * 100).toFixed(1)}%</dd></div>
+                <div class="rounded-xl bg-slate-50 p-3"><dt class="text-xs text-slate-500">敏感度 (Sensitivity)</dt><dd class="mt-1 text-lg font-bold">${(b.sensitivity * 100).toFixed(1)}%</dd></div>
+                <div class="rounded-xl bg-slate-50 p-3"><dt class="text-xs text-slate-500">特異度 (Specificity)</dt><dd class="mt-1 text-lg font-bold">${(b.specificity * 100).toFixed(1)}%</dd></div>
+                <div class="rounded-xl bg-slate-50 p-3"><dt class="text-xs text-slate-500">陽性預測值 PPV</dt><dd class="mt-1 text-lg font-bold">${(b.ppv * 100).toFixed(1)}%</dd></div>
+                <div class="rounded-xl bg-slate-50 p-3"><dt class="text-xs text-slate-500">陰性預測值 NPV</dt><dd class="mt-1 text-lg font-bold">${(b.npv * 100).toFixed(1)}%</dd></div>
+              </dl>
+            </div>
+          </div>
+        </div>`;
+      document.getElementById('rocSvgDownloadPlaceholder')?.addEventListener('click', () => {
+        if (state.lastRocResult) downloadTextFile('roc_curve.svg', state.lastRocResult.svg_text);
+      });
+    }
+
+    // =========================================================================    // 8. Seaborn Publication Plotting
     // =========================================================================
     async function executeSeabornPlot() {
       const box = document.getElementById('sbPreviewBox');
@@ -1911,7 +2236,13 @@
           rows, duration_col, event_col, group_col, palette, font_family,
           show_ci: document.getElementById('kmShowCI').checked,
           show_censors: document.getElementById('kmShowCensors').checked,
-          show_risk_table: document.getElementById('kmShowRiskTable').checked
+          show_risk_table: document.getElementById('kmShowRiskTable').checked,
+          title: document.getElementById('kmTitle').value,
+          font_size: Number(document.getElementById('kmFontSize').value),
+          x_min: document.getElementById('kmXMin').value || null,
+          x_max: document.getElementById('kmXMax').value || null,
+          width: Number(document.getElementById('kmWidth').value),
+          dpi: Number(document.getElementById('kmDpi').value)
         });
         state.lastKmResult = km;
         kmBox.innerHTML = `<img src="data:image/png;base64,${km.png_base64}" alt="KM Plot" class="w-full rounded-lg" />`;
@@ -1943,7 +2274,13 @@
       // Run Cox
       try {
         if (!covariates.length) throw new Error('請至少勾選一個 Cox 迴歸協變數。');
-        const cox = await callApi('/api/survival/cox', { rows, duration_col, event_col, covariates, font_family });
+        const cox = await callApi('/api/survival/cox', {
+          rows, duration_col, event_col, covariates, font_family,
+          font_size: Number(document.getElementById('coxFontSize').value),
+          title: document.getElementById('coxTitle').value,
+          width: Number(document.getElementById('coxWidth').value),
+          dpi: Number(document.getElementById('coxDpi').value)
+        });
         state.lastCoxResult = cox;
         coxBox.innerHTML = `<img src="data:image/png;base64,${cox.png_base64}" alt="Cox Forest Plot" class="w-full rounded-lg" />`;
         document.getElementById('coxDownloadPngBtn').disabled = false;
@@ -1976,28 +2313,102 @@
     // =========================================================================
     // 10. CSV Import/Export & Event Wiring
     // =========================================================================
+    function parseExcelWorkbook(buffer) {
+      if (!window.XLSX) throw new Error('Excel 解析元件尚未載入，請檢查網路連線後重新整理。');
+      const workbook = XLSX.read(buffer, { type: 'array', cellDates: true });
+      if (!workbook.SheetNames.length) throw new Error('Excel 檔案中沒有工作表。');
+
+      const sheet = workbook.Sheets[workbook.SheetNames[0]];
+      const matrix = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: null, raw: false });
+      if (matrix.length < 2) throw new Error('Excel 第一個工作表中沒有資料列，請確認第一列為欄位名稱。');
+
+      const headers = matrix[0].map((h, idx) => String(h ?? '').trim() || `欄位_${idx + 1}`);
+      const records = matrix.slice(1)
+        .filter(row => row.some(v => v !== null && v !== undefined && String(v).trim() !== ''))
+        .map(row => {
+          const obj = {};
+          headers.forEach((h, idx) => {
+            const v = row[idx] !== undefined ? row[idx] : null;
+            obj[h] = (v === null || (typeof v === 'string' && v.trim() === '')) ? null : v;
+          });
+          return obj;
+        });
+      return { headers, records, sheetName: workbook.SheetNames[0] };
+    }
+
     function handleCSVFile(file) {
       if (!file) return;
+      const ext = file.name.split('.').pop().toLowerCase();
+      const isExcel = ['xls', 'xlsx'].includes(ext);
       const reader = new FileReader();
       reader.onload = (e) => {
-        const buffer = e.target.result;
-        let text = new TextDecoder('utf-8', { fatal: false }).decode(buffer);
-        if (text.includes('\uFFFD')) {
-          try { const big5 = new TextDecoder('big5').decode(buffer); if (!big5.includes('\uFFFD')) text = big5; } catch (_) {}
+        try {
+          let headers = [], records = [], sheetName = '';
+          if (isExcel) {
+            const result = parseExcelWorkbook(e.target.result);
+            headers = result.headers;
+            records = result.records;
+            sheetName = result.sheetName;
+          } else if (ext === 'csv') {
+            let text = new TextDecoder('utf-8', { fatal: false }).decode(e.target.result);
+            if (text.includes('\uFFFD')) {
+              try { const big5 = new TextDecoder('big5').decode(e.target.result); if (!big5.includes('\uFFFD')) text = big5; } catch (_) {}
+            }
+            const result = parseCSV(text);
+            headers = result.headers;
+            records = result.records;
+          } else {
+            throw new Error('僅支援 .csv、.xls 與 .xlsx 格式。');
+          }
+
+          if (!headers.length || !records.length) {
+            throw new Error(isExcel ? '無法解析 Excel 工作表，請確認第一列為欄位名稱且含資料列。' : '無法解析 CSV 檔案，請確認格式正確且含資料列。');
+          }
+          loadDataset(records, headers, {
+            name: `${file.name} (${records.length.toLocaleString('zh-TW')} 筆)`,
+            sourceDesc: `本機匯入「${file.name}」${sheetName ? `・工作表：${sheetName}` : ''}・${records.length} 筆、${headers.length} 欄`,
+            isBuiltIn: false
+          });
+          showToast(`成功匯入「${file.name}」（共 ${records.length} 筆），所有分頁已同步更新！`, 'success');
+        } catch (err) {
+          showToast(err.message || '檔案解析失敗，請確認檔案格式。', 'error');
         }
-        const { headers, records } = parseCSV(text);
-        if (!headers.length || !records.length) {
-          showToast('無法解析該 CSV 檔案，請確認格式正確且含資料列。', 'error');
-          return;
-        }
-        loadDataset(records, headers, {
-          name: `${file.name} (${records.length.toLocaleString('zh-TW')} 筆)`,
-          sourceDesc: `本機匯入「${file.name}」・${records.length} 筆、${headers.length} 欄`,
-          isBuiltIn: false
-        });
-        showToast(`成功匯入「${file.name}」（共 ${records.length} 筆），所有分頁已同步更新！`, 'success');
       };
       reader.readAsArrayBuffer(file);
+    }
+
+    function deleteMissingRows() {
+      const cols = getSelectedMissingColumns();
+      const scope = document.getElementById('missingScopeSelect').value;
+      const targetRows = scope === 'all' ? state.rawRows : getFilteredRows();
+      const toDelete = new Set(targetRows.filter(row => rowHasMissingInColumns(row, cols)));
+      if (!toDelete.size) {
+        showToast('目前沒有符合條件的缺失值資料列。', 'success');
+        return;
+      }
+
+      const beforeCount = state.rawRows.length;
+      state.missingCleanupBackups.push([...state.rawRows]);
+      state.rawRows = state.rawRows.filter(row => !toDelete.has(row));
+
+      const undoBtn = document.getElementById('undoMissingCleanupBtn');
+      undoBtn.disabled = false;
+      undoBtn.classList.remove('hidden');
+      state.page = 1;
+
+      loadDataset(state.rawRows, state.columns, state.meta, true);
+      const deleted = beforeCount - state.rawRows.length;
+      showToast(`已刪除 ${deleted} 筆符合缺失條件的資料列；保留 ${state.rawRows.length} 筆有效資料。可使用「復原刪除」。`, 'success');
+    }
+
+    function undoMissingCleanup() {
+      if (!state.missingCleanupBackups.length) return;
+      const previousRows = state.missingCleanupBackups.pop();
+      loadDataset(previousRows, state.columns, state.meta, true);
+      const undoBtn = document.getElementById('undoMissingCleanupBtn');
+      undoBtn.disabled = state.missingCleanupBackups.length === 0;
+      undoBtn.classList.toggle('hidden', state.missingCleanupBackups.length === 0);
+      showToast(`已復原，資料集恢復為 ${previousRows.length} 筆。`, 'success');
     }
 
     function exportFilteredCSV() {
@@ -2024,6 +2435,30 @@
         if (target === 'survival' && !state.lastKmResult && state.backendOnline) executeSurvivalAnalysis();
       });
     });
+
+    function syncDashboardChartControls() {
+      const target = document.getElementById('dashChartTarget').value;
+      const cs = state.chartSettings[target];
+      document.getElementById('dashChartTitle').value = cs.title;
+      document.getElementById('dashChartColor').value = cs.color;
+      document.getElementById('dashChartFont').value = cs.fontSize;
+      document.getElementById('dashChartFontVal').textContent = cs.fontSize;
+      document.getElementById('dashChartHeight').value = cs.height;
+      document.getElementById('dashChartHeightVal').textContent = cs.height;
+      document.getElementById('dashChartRotation').value = String(cs.rotation);
+      document.getElementById('dashChartLegend').checked = cs.legend;
+      document.getElementById('dashChartGrid').checked = cs.grid;
+      document.getElementById('dashChartBeginZero').checked = cs.beginZero;
+    }
+
+    function applyDashboardChartControl(key, value) {
+      const target = document.getElementById('dashChartTarget').value;
+      state.chartSettings[target][key] = value;
+      const rows = getFilteredRows();
+      if (target === 'line') renderLineChart(rows);
+      if (target === 'bar') renderBarChart(rows);
+      if (target === 'pie') renderPieChart(rows);
+    }
 
     // Global events
     document.getElementById('csvFileInput').addEventListener('change', (e) => { if (e.target.files[0]) handleCSVFile(e.target.files[0]); e.target.value = ''; });
@@ -2065,6 +2500,27 @@
     document.querySelectorAll('.agg-btn').forEach(b => b.addEventListener('click', () => { state.aggMode = b.dataset.agg; renderAll(); }));
     document.querySelectorAll('.gran-btn').forEach(b => b.addEventListener('click', () => { state.granularity = b.dataset.gran; renderAll(); }));
     document.querySelectorAll('.pie-mode-btn').forEach(b => b.addEventListener('click', () => { state.pieMode = b.dataset.pie; renderPieChart(getFilteredRows()); updateToggleButtons(); }));
+    document.getElementById('missingColumnSelect').addEventListener('change', updateMissingDataPreview);
+    document.getElementById('missingScopeSelect').addEventListener('change', updateMissingDataPreview);
+    document.getElementById('deleteMissingRowsBtn').addEventListener('click', deleteMissingRows);
+    document.getElementById('undoMissingCleanupBtn').addEventListener('click', undoMissingCleanup);
+    document.getElementById('dashChartTarget').addEventListener('change', syncDashboardChartControls);
+    document.getElementById('dashChartTitle').addEventListener('input', e => applyDashboardChartControl('title', e.target.value));
+    document.getElementById('dashChartColor').addEventListener('input', e => applyDashboardChartControl('color', e.target.value));
+    document.getElementById('dashChartFont').addEventListener('input', e => { document.getElementById('dashChartFontVal').textContent = e.target.value; applyDashboardChartControl('fontSize', Number(e.target.value)); });
+    document.getElementById('dashChartHeight').addEventListener('input', e => { document.getElementById('dashChartHeightVal').textContent = e.target.value; applyDashboardChartControl('height', Number(e.target.value)); });
+    document.getElementById('dashChartRotation').addEventListener('change', e => applyDashboardChartControl('rotation', Number(e.target.value)));
+    document.getElementById('dashChartLegend').addEventListener('change', e => applyDashboardChartControl('legend', e.target.checked));
+    document.getElementById('dashChartGrid').addEventListener('change', e => applyDashboardChartControl('grid', e.target.checked));
+    document.getElementById('dashChartBeginZero').addEventListener('change', e => applyDashboardChartControl('beginZero', e.target.checked));
+    document.getElementById('resetDashboardChartStyleBtn').addEventListener('click', () => {
+      state.chartSettings = {
+        line: { title: '', fontSize: 12, legend: true, grid: true, beginZero: true, rotation: 0, color: '#4f46e5', height: 320 },
+        bar: { title: '', fontSize: 12, legend: false, grid: true, beginZero: true, rotation: 0, color: '#4f46e5', height: 320 },
+        pie: { title: '', fontSize: 12, legend: true, grid: false, beginZero: true, rotation: 0, color: '#4f46e5', height: 320 }
+      }; syncDashboardChartControls(); renderAll();
+    });
+    syncDashboardChartControls();
     document.getElementById('tableSearch').addEventListener('input', (e) => { state.filters.search = e.target.value; state.page = 1; renderAll(); });
     document.getElementById('pageSizeSelect').addEventListener('change', (e) => { state.pageSize = Number(e.target.value); state.page = 1; renderTable(getFilteredRows()); });
     document.getElementById('prevPageBtn').addEventListener('click', () => { if (state.page > 1) { state.page--; renderTable(getFilteredRows()); } });
@@ -2114,7 +2570,7 @@
       if (state.lastCoxResult) downloadTextFile('cox_forest_plot.svg', state.lastCoxResult.svg_text);
     });
 
-    // Drag & Drop CSV
+    // Drag & Drop CSV / Excel
     const dropOverlay = document.getElementById('dropOverlay');
     window.addEventListener('dragenter', (e) => {
       if (e.dataTransfer && Array.from(e.dataTransfer.types).includes('Files')) { dropOverlay.classList.remove('hidden'); dropOverlay.classList.add('flex'); }

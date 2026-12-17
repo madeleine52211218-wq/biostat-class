@@ -589,6 +589,144 @@ def run_statistical_test(payload: dict):
     raise ValueError(f"不支援的檢定類型：{test_type}")
 
 
+def run_roc_analysis(payload: dict):
+    df = pd.DataFrame(payload.get("rows", []))
+    if df.empty:
+        raise ValueError("資料集為空，無法進行 ROC 分析。")
+
+    score_col = payload.get("score_col")
+    outcome_col = payload.get("outcome_col")
+    positive_value = payload.get("positive_value")
+    if not score_col or not outcome_col:
+        raise ValueError("請選擇預測分數變數與結果（Outcome）變數。")
+
+    scores = to_numeric_series(df[score_col])
+    outcome_raw = df[outcome_col]
+    work = pd.DataFrame({"score": scores, "outcome": outcome_raw}).dropna(subset=["score", "outcome"])
+    if len(work) < 3:
+        raise ValueError(f"成對有效樣本僅 {len(work)} 筆，至少需 3 筆以上。")
+
+    unique_outcomes = list(work["outcome"].dropna().astype(str).unique())
+    if len(unique_outcomes) < 2:
+        raise ValueError("結果變數必須至少包含兩個類別（陰性／陽性）。")
+
+    if positive_value not in (None, ""):
+        pos_text = str(positive_value).strip()
+    else:
+        numeric_outcome = pd.to_numeric(work["outcome"], errors="coerce")
+        if numeric_outcome.notna().sum() == len(work) and set(numeric_outcome.unique()).issubset({0, 1, 0.0, 1.0}):
+            pos_text = "1"
+        else:
+            pos_text = unique_outcomes[-1]
+
+    y = work["outcome"].map(lambda v: 1 if str(v).strip().lower() == pos_text.lower() else 0).to_numpy(dtype=int)
+    x = work["score"].to_numpy(dtype=float)
+    n_pos = int(y.sum())
+    n_neg = int(len(y) - n_pos)
+    if n_pos < 1 or n_neg < 1:
+        raise ValueError(f"陽性或陰性樣本不足：陽性 {n_pos} 筆，陰性 {n_neg} 筆。")
+
+    order = np.argsort(-x, kind="stable")
+    sx = x[order]
+    sy = y[order]
+    thresholds = np.unique(sx)[::-1]
+
+    fpr = [0.0]
+    tpr = [0.0]
+    threshold_list = [float("inf")]
+    sensitivity = []
+    specificity = []
+    accuracy = []
+    ppv = []
+    npv = []
+    y_index = 0
+
+    for threshold in thresholds:
+        while y_index < len(sx) and sx[y_index] >= threshold:
+            y_index += 1
+        tp = int(sy[:y_index].sum())
+        fp = int(y_index - tp)
+        tn = n_neg - fp
+        fn = n_pos - tp
+        sens = tp / n_pos
+        spec = tn / n_neg
+        acc = (tp + tn) / len(y)
+        sens_t = sens
+        spec_t = spec
+        tpr.append(float(sens_t))
+        fpr.append(float(fp / n_neg))
+        threshold_list.append(float(threshold))
+        sensitivity.append(float(sens_t))
+        specificity.append(float(spec_t))
+        accuracy.append(float(acc))
+        ppv.append(float(tp / (tp + fp)) if (tp + fp) else 0.0)
+        npv.append(float(tn / (tn + fn)) if (tn + fn) else 0.0)
+
+    auc = float(np.trapezoid(np.array(tpr), np.array(fpr)) if hasattr(np, "trapezoid") else sum((np.array(fpr)[1:] - np.array(fpr[:-1])) * (np.array(tpr)[1:] + np.array(tpr[:-1])) / 2.0))
+
+    j_scores = [s + sp - 1.0 for s, sp in zip(sensitivity, specificity)]
+    best_idx = int(np.argmax(j_scores)) if j_scores else 0
+    best_threshold = threshold_list[best_idx + 1] if len(threshold_list) > best_idx + 1 else float(thresholds[0])
+
+    q1 = auc / (2.0 - auc) if auc < 2.0 else auc
+    q2 = 2.0 * auc * auc / (1.0 + auc) if auc > -1.0 else auc
+    se_auc = math.sqrt(
+        (auc * (1.0 - auc) + (n_pos - 1) * (q1 - auc * auc) + (n_neg - 1) * (q2 - auc * auc))
+        / (n_pos * n_neg)
+    ) if n_pos * n_neg > 0 else 0.0
+    ci_low = max(0.0, auc - 1.96 * se_auc)
+    ci_high = min(1.0, auc + 1.96 * se_auc)
+
+    font_family = payload.get("font_family", "Arial")
+    font_size = float(payload.get("font_size", 11) or 11)
+    dpi = int(payload.get("dpi", 300) or 300)
+
+    with PLOT_LOCK:
+        apply_matplotlib_style(font_family, font_size)
+        fig, ax = plt.subplots(figsize=(7.2, 6.2))
+        ax.plot(fpr, tpr, color="#4f46e5", linewidth=2.4, label=f"ROC (AUC = {auc:.3f})")
+        ax.plot([0, 1], [0, 1], linestyle="--", color="#94a3b8", linewidth=1.2, label="Chance")
+        if j_scores:
+            ax.scatter(fpr[best_idx + 1], tpr[best_idx + 1], s=55, color="#dc2626", zorder=5,
+                       label=f"Youden index (threshold={best_threshold:.3g})")
+        ax.set_xlim(-0.02, 1.02)
+        ax.set_ylim(-0.02, 1.02)
+        ax.set_xlabel("False Positive Rate (1 - Specificity)", labelpad=8)
+        ax.set_ylabel("True Positive Rate (Sensitivity)", labelpad=8)
+        ax.set_title(f"ROC Curve — {outcome_col} (positive: {pos_text})", pad=12, fontweight="bold")
+        ax.legend(frameon=False, loc="lower right")
+        ax.grid(True, linestyle="--", alpha=0.35)
+        sns.despine(ax=ax)
+        fig.tight_layout()
+        outs = fig_to_outputs(fig, dpi=dpi)
+
+    best = {
+        "threshold": float(best_threshold),
+        "sensitivity": float(sensitivity[best_idx]) if sensitivity else 0.0,
+        "specificity": float(specificity[best_idx]) if specificity else 0.0,
+        "accuracy": float(accuracy[best_idx]) if accuracy else 0.0,
+        "ppv": float(ppv[best_idx]) if ppv else 0.0,
+        "npv": float(npv[best_idx]) if npv else 0.0,
+        "youden_j": float(j_scores[best_idx]) if j_scores else 0.0,
+    }
+
+    return clean_val({
+        **outs,
+        "score_col": score_col,
+        "outcome_col": outcome_col,
+        "positive_value": pos_text,
+        "n_total": int(len(work)),
+        "n_positive": n_pos,
+        "n_negative": n_neg,
+        "auc": auc,
+        "auc_ci95_low": ci_low,
+        "auc_ci95_high": ci_high,
+        "best": best,
+        "roc_points": [{"fpr": fpr[i], "tpr": tpr[i], "threshold": threshold_list[i]}
+                        for i in range(len(fpr))],
+    })
+
+
 # =============================================================================
 # 2. Publication-grade Seaborn Plotting
 # =============================================================================
@@ -784,7 +922,8 @@ def run_km_analysis(payload: dict):
 
     with PLOT_LOCK:
         apply_matplotlib_style(font_family, font_size)
-        fig, ax = plt.subplots(figsize=(8.2, 5.8))
+        width = float(payload.get("width", 8.2) or 8.2)
+        fig, ax = plt.subplots(figsize=(max(4.0, min(width, 14.0)), 5.8))
 
         for idx, g in enumerate(groups):
             sub = work[work["G"] == g]
@@ -978,7 +1117,8 @@ def run_cox_analysis(payload: dict):
     with PLOT_LOCK:
         apply_matplotlib_style(font_family, font_size)
         fig_h = max(3.6, 1.4 + 0.52 * len(coef_rows))
-        fig, ax = plt.subplots(figsize=(8.4, fig_h))
+        width = float(payload.get("width", 8.4) or 8.4)
+        fig, ax = plt.subplots(figsize=(max(4.0, min(width, 14.0)), fig_h))
 
         y_pos = np.arange(len(coef_rows))[::-1]
         finite_hrs = [r["hr"] for r in coef_rows if math.isfinite(r["hr"]) and r["hr"] > 0]
@@ -1013,7 +1153,8 @@ def run_cox_analysis(payload: dict):
         ax.set_yticklabels([r["covariate"] for r in coef_rows])
         ax.set_xscale("log")
         ax.set_xlabel("Hazard Ratio (95% CI, log scale)", labelpad=8)
-        ax.set_title(f"Cox Proportional Hazards Forest Plot (C-index = {cph.concordance_index_:.3f})", pad=12, fontweight="bold")
+        cox_title = payload.get("title") or f"Cox Proportional Hazards Forest Plot (C-index = {cph.concordance_index_:.3f})"
+        ax.set_title(cox_title, pad=12, fontweight="bold")
 
         ax.set_xlim(max(0.02, min_lo * 0.7), max(2.5, max_hi * 4.2))
         ax.grid(True, axis="x", linestyle="--", alpha=0.35)
@@ -1088,6 +1229,9 @@ class BiostatHandler(SimpleHTTPRequestHandler):
                 self._send_json(200, {"ok": True, **res})
             elif parsed.path == "/api/stats/compare":
                 res = run_statistical_test(payload)
+                self._send_json(200, {"ok": True, **res})
+            elif parsed.path == "/api/stats/roc":
+                res = run_roc_analysis(payload)
                 self._send_json(200, {"ok": True, **res})
             elif parsed.path == "/api/plot/seaborn":
                 res = run_seaborn_plot(payload)
